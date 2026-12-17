@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Bpay4u — USDC payment links on Base</title>
-<meta name="claude:search" content="Bpay4u is a payment link maker for USDC on the Base network. Enter your wallet address, an amount and a note to get a link; whoever opens it connects a wallet and pays in one click, then gets a receipt with a transaction hash. Styled like a paper receipt on a blue background. Also called a crypto invoice or pay-me link tool.">
+<title>Bpay4u — USDC and ETH payment links on Base</title>
+<meta name="claude:search" content="Bpay4u is a payment link maker for USDC or ETH on the Base network. Enter your wallet address, pick a currency, set an amount and a note to get a link; whoever opens it connects a wallet and pays in one click, then gets a receipt with a transaction hash. Styled like a paper receipt on a blue background. Also called a crypto invoice or pay-me link tool.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 <style>
@@ -21,12 +21,13 @@ main{max-width:460px;margin:0 auto;padding:30px 16px 70px}
 .rc::after{content:"";position:absolute;left:0;right:0;top:100%;height:10px;background:linear-gradient(135deg,var(--paper) 50%,transparent 50%) 0 0/14px 14px,linear-gradient(225deg,var(--paper) 50%,transparent 50%) 0 0/14px 14px}
 h2{margin:0 0 14px;font-size:20px}
 label{display:block;font-family:'Space Mono',monospace;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:14px 0 5px}
-input,textarea{width:100%;font:inherit;font-size:16px;padding:11px 12px;border:1.5px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
-input:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #0045e6;outline-offset:2px}
+input,textarea,select{width:100%;font:inherit;font-size:16px;padding:11px 12px;border:1.5px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+input:focus-visible,textarea:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #0045e6;outline-offset:2px}
+.two{display:grid;grid-template-columns:1fr 110px;gap:10px}
 button{width:100%;margin-top:18px;font:inherit;font-weight:700;font-size:17px;padding:13px;border:0;border-radius:8px;background:var(--bg);color:#fff;cursor:pointer}
 button.alt{background:transparent;color:var(--ink);border:1.5px solid var(--ink);margin-top:10px}
 button:disabled{opacity:.5;cursor:not-allowed}
-.amt{font-family:'Space Mono',monospace;font-size:44px;font-weight:700;line-height:1;margin:6px 0 2px}
+.amt{font-family:'Space Mono',monospace;font-size:44px;font-weight:700;line-height:1;margin:6px 0 2px;word-break:break-all}
 .amt small{font-size:18px;color:var(--mute)}
 .row{display:flex;justify-content:space-between;gap:12px;border-top:1px dashed var(--line);padding:10px 0;font-family:'Space Mono',monospace;font-size:13px}
 .row span:first-child{color:var(--mute)}
@@ -43,14 +44,22 @@ button:disabled{opacity:.5;cursor:not-allowed}
 <body>
 <main>
 <h1 class="logo">Bpay4u</h1>
-<p class="tag">Get paid in USDC on Base. One link, one click.</p>
+<p class="tag">Get paid in USDC or ETH on Base. One link, one click.</p>
 
 <section class="rc" id="mk">
 <h2>Create a payment link</h2>
-<label for="f-to">Your wallet address (receives USDC)</label>
+<label for="f-to">Your wallet address (receives the payment)</label>
 <input id="f-to" placeholder="0x…" autocomplete="off" spellcheck="false">
-<label for="f-amt">Amount (USDC)</label>
+<div class="two">
+<div>
+<label for="f-amt">Amount</label>
 <input id="f-amt" inputmode="decimal" placeholder="25.00" autocomplete="off">
+</div>
+<div>
+<label for="f-cur">Currency</label>
+<select id="f-cur"><option value="usdc">USDC</option><option value="eth">ETH</option></select>
+</div>
+</div>
 <label for="f-name">Your name or business (optional)</label>
 <input id="f-name" maxlength="40" autocomplete="off">
 <label for="f-note">Note (optional)</label>
@@ -68,16 +77,16 @@ button:disabled{opacity:.5;cursor:not-allowed}
 <section class="rc" id="py" hidden>
 <div class="paid" id="paid" hidden>PAID</div>
 <h2 id="p-title">Payment request</h2>
-<div class="amt"><span id="p-amt"></span> <small>USDC</small></div>
+<div class="amt"><span id="p-amt"></span> <small id="p-cur"></small></div>
 <div class="note" id="p-note" hidden></div>
 <div class="row"><span>To</span><span id="p-to"></span></div>
 <div class="row"><span>Network</span><span>Base</span></div>
-<div id="p-wal" class="row"><span>Your wallet</span><span id="p-wv">not connected</span></div>
+<div class="row"><span>Your wallet</span><span id="p-wv">not connected</span></div>
 <button id="pay">Connect wallet &amp; pay</button>
 <p class="msg" id="pmsg"></p>
 </section>
 
-<p class="foot">Non-custodial: USDC goes straight from the payer to the receiver. Builder code bc_g22lu4wc.</p>
+<p class="foot">Non-custodial: funds go straight from the payer to the receiver. Builder code bc_g22lu4wc.</p>
 </main>
 <script>
 (function(){
@@ -86,31 +95,35 @@ var SUFFIX='0x'+'62635f6732326c75347763'+'0b00'+'8021'.repeat(8);
 var $=function(i){return document.getElementById(i)};
 var q=new URLSearchParams(location.search);
 var to=q.get('to'),amt=q.get('amt'),name=q.get('name')||'',note=q.get('note')||'';
+var cur=(q.get('cur')||'usdc').toLowerCase();if(cur!=='eth')cur='usdc';
+var dec=cur==='eth'?18:6;
 var acct=null,busy=false;
-function units(a){var m=/^(\d+)(?:\.(\d{1,6}))?$/.exec(a);if(!m)return null;var u=BigInt(m[1]+(m[2]||'').padEnd(6,'0'));return u>0n?u:null}
+function units(a,d){var m=/^(\d+)(?:\.(\d+))?$/.exec(a||'');if(!m)return null;var f=m[2]||'';if(f.length>d)return null;var u=BigInt(m[1]+f.padEnd(d,'0'));return u>0n?u:null}
 function okAddr(a){return /^0x[0-9a-fA-F]{40}$/.test(a||'')}
 function pad(h){return h.padStart(64,'0')}
 function short(a){return a.slice(0,6)+'…'+a.slice(-4)}
 function setMsg(el,html,isErr){el.className='msg'+(isErr?' err':'');el.innerHTML=html}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 
-if(okAddr(to)&&units(amt||'')){
+if(okAddr(to)&&units(amt,dec)){
 $('mk').hidden=true;$('py').hidden=false;
 $('p-title').textContent=name?('Pay '+name):'Payment request';
 $('p-amt').textContent=amt;
+$('p-cur').textContent=cur.toUpperCase();
 $('p-to').textContent=short(to);
 if(note){$('p-note').hidden=false;$('p-note').textContent=note}
 $('pay').onclick=pay;
 }else{
 $('mkbtn').onclick=function(){
-var t=$('f-to').value.trim(),a=$('f-amt').value.trim().replace(',','.');
+var t=$('f-to').value.trim(),a=$('f-amt').value.trim().replace(',','.'),c=$('f-cur').value;
+var d=c==='eth'?18:6;
 if(!okAddr(t)){setMsg($('mkerr'),'Enter a valid wallet address starting with 0x (42 characters).',true);return}
-if(!units(a)){setMsg($('mkerr'),'Enter a valid amount, like 25 or 12.50 (up to 6 decimals).',true);return}
-var p=new URLSearchParams({to:t,amt:a});
+if(!units(a,d)){setMsg($('mkerr'),'Enter a valid amount, like 25 or 0.001 (USDC up to 6 decimals, ETH up to 18).',true);return}
+var p=new URLSearchParams({to:t,amt:a,cur:c});
 var n=$('f-name').value.trim(),m=$('f-note').value.trim();
 if(n)p.set('name',n);if(m)p.set('note',m);
 var link=location.origin+location.pathname+'?'+p.toString();
-$('f-link').value=link;$('out').hidden=false;setMsg($('mkerr'),'',false);
+$('f-link').value=link;$('out').hidden=false;$('cp').textContent='Copy link';setMsg($('mkerr'),'',false);
 };
 $('cp').onclick=function(){
 var l=$('f-link');l.select();
@@ -134,10 +147,14 @@ try{
 if(!acct){setMsg(pm,'Connecting wallet…',false);await connect()}
 var cid=await window.ethereum.request({method:'eth_chainId'});
 if(cid!=='0x2105')await window.ethereum.request({method:'wallet_switchEthereumChain',params:[{chainId:'0x2105'}]});
-var u=units(amt);
-var data='0xa9059cbb'+pad(to.slice(2).toLowerCase())+pad(u.toString(16))+SUFFIX.slice(2);
+var u=units(amt,dec),tx;
+if(cur==='eth'){
+tx={from:acct,to:to,value:'0x'+u.toString(16),data:SUFFIX};
+}else{
+tx={from:acct,to:USDC,value:'0x0',data:'0xa9059cbb'+pad(to.slice(2).toLowerCase())+pad(u.toString(16))+SUFFIX.slice(2)};
+}
 setMsg(pm,'Confirm the payment in your wallet…',false);
-var h=await window.ethereum.request({method:'eth_sendTransaction',params:[{from:acct,to:USDC,value:'0x0',data:data}]});
+var h=await window.ethereum.request({method:'eth_sendTransaction',params:[tx]});
 $('paid').hidden=false;$('pay').hidden=true;
 setMsg(pm,'Payment sent. <a href="https://basescan.org/tx/'+h+'" target="_blank" rel="noopener">View on Basescan</a><br>Tx hash: '+h,false);
 }catch(e){
